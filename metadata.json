@@ -1,0 +1,6 @@
+{
+  "name": "Tanvir's Mobile Care",
+  "description": "All-in-one Android mobile diagnostic, camera repair, network & storage cleaner, and AI assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

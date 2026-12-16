@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "DiagnosticReport": {
+      "title": "DiagnosticReport",
+      "description": "Sanitized Android device diagnostic report saved by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the report owner." },
+        "title": { "type": "string", "description": "Short report title." },
+        "deviceSummary": { "type": "string", "description": "Device OS, hardware, and permission summary." },
+        "cameraSummary": { "type": "string", "description": "Camera test and error diagnostic summary." },
+        "networkSummary": { "type": "string", "description": "Network, latency, and DNS summary." },
+        "storageSummary": { "type": "string", "description": "Storage and duplicate scan summary." },
+        "batterySummary": { "type": "string", "description": "Battery and memory status summary." },
+        "aiInsights": { "type": "string", "description": "Optional Gemini diagnostic recommendation." },
+        "unresolvedCount": { "type": "integer", "description": "Number of unresolved issues at report time." },
+        "hasUnresolved": { "type": "boolean", "description": "True when unresolvedCount > 0, indexed with updatedAt." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "title", "deviceSummary", "cameraSummary", "networkSummary", "storageSummary", "batterySummary", "unresolvedCount", "hasUnresolved", "createdAt", "updatedAt"]
+    },
+    "QuickFixLog": {
+      "title": "QuickFixLog",
+      "description": "Detected diagnostic issue and verified repair outcome.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "module": { "type": "string", "description": "Diagnostic module name (Camera, Network, Storage, Performance, Battery)." },
+        "title": { "type": "string", "description": "Issue title." },
+        "errorDetails": { "type": "string", "description": "Detected error details." },
+        "outcome": { "type": "string", "enum": ["OPEN", "SUCCESS", "PARTIAL", "UNAVAILABLE"], "description": "Verified repair outcome." },
+        "resultDetail": { "type": "string", "description": "Verification details after repair attempt." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "module", "title", "errorDetails", "outcome", "resultDetail", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "User language and diagnostic threshold preferences (singleton 'default').",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "language": { "type": "string", "enum": ["bn", "en"], "description": "Preferred app language." },
+        "networkEndpoint": { "type": "string", "description": "HTTP/HTTPS connectivity probe URL." },
+        "largeFileThresholdMb": { "type": "integer", "description": "Threshold in MB for large file detection." },
+        "oldFileThresholdDays": { "type": "integer", "description": "Threshold in days for old file detection." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "language", "networkEndpoint", "largeFileThresholdMb", "oldFileThresholdDays", "createdAt", "updatedAt"]
+    },
+    "UserDiagnosticSummary": {
+      "title": "UserDiagnosticSummary",
+      "description": "Lightweight summary counters updated atomically via batched writes (singleton 'summary').",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "totalReports": { "type": "integer", "description": "Running count of saved cloud diagnostic reports." },
+        "lastUnresolvedCount": { "type": "integer", "description": "Unresolved count from the latest saved report." },
+        "lastScanTitle": { "type": "string", "description": "Title of the latest saved report." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "totalReports", "lastUnresolvedCount", "lastScanTitle", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/DiagnosticReport" },
+      "description": "User-owned diagnostic reports."
+    },
+    "/users/{userId}/quickFixes/{issueId}": {
+      "schema": { "$ref": "#/entities/QuickFixLog" },
+      "description": "User-owned quick fix logs and repair outcomes."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User-owned preferences (restricted to document 'default')."
+    },
+    "/users/{userId}/meta/{docId}": {
+      "schema": { "$ref": "#/entities/UserDiagnosticSummary" },
+      "description": "User-owned diagnostic summary counters (restricted to document 'summary')."
+    }
+  }
+}

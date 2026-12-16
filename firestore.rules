@@ -1,0 +1,169 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBoundedListQuery(maxLimit) {
+      return 'limit' in request.query &&
+             request.query.limit is int &&
+             request.query.limit >= 1 &&
+             request.query.limit <= maxLimit;
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+             url.size() >= 8 &&
+             url.size() <= 300 &&
+             url.matches('^https?://[^\\s]+$');
+    }
+
+    function isValidDiagnosticReport(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.deviceSummary is string && data.deviceSummary.size() <= 600 &&
+             data.cameraSummary is string && data.cameraSummary.size() <= 600 &&
+             data.networkSummary is string && data.networkSummary.size() <= 600 &&
+             data.storageSummary is string && data.storageSummary.size() <= 600 &&
+             data.batterySummary is string && data.batterySummary.size() <= 400 &&
+             (!('aiInsights' in data) || (data.aiInsights is string && data.aiInsights.size() <= 4000)) &&
+             data.unresolvedCount is int && data.unresolvedCount >= 0 && data.unresolvedCount <= 500 &&
+             data.hasUnresolved is bool && data.hasUnresolved == (data.unresolvedCount > 0);
+    }
+
+    function isValidQuickFixLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.module is string && data.module.size() >= 1 && data.module.size() <= 60 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             data.errorDetails is string && data.errorDetails.size() <= 600 &&
+             data.outcome in ['OPEN', 'SUCCESS', 'PARTIAL', 'UNAVAILABLE'] &&
+             data.resultDetail is string && data.resultDetail.size() <= 600;
+    }
+
+    function isValidUserPreferences(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.language in ['bn', 'en'] &&
+             isValidUrl(data.networkEndpoint) &&
+             data.largeFileThresholdMb is int && data.largeFileThresholdMb >= 1 && data.largeFileThresholdMb <= 5000 &&
+             data.oldFileThresholdDays is int && data.oldFileThresholdDays >= 1 && data.oldFileThresholdDays <= 3650;
+    }
+
+    function isValidUserSummary(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.totalReports is int && data.totalReports >= 0 && data.totalReports <= 100000 &&
+             data.lastUnresolvedCount is int && data.lastUnresolvedCount >= 0 && data.lastUnresolvedCount <= 500 &&
+             data.lastScanTitle is string && data.lastScanTitle.size() >= 1 && data.lastScanTitle.size() <= 160;
+    }
+
+    match /users/{userId}/reports/{reportId} {
+      allow get: if isOwner(userId) && isValidId(reportId);
+      allow list: if isOwner(userId) && isBoundedListQuery(25);
+      allow create: if isOwner(userId) &&
+                       isValidId(reportId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'title', 'deviceSummary', 'cameraSummary', 'networkSummary', 'storageSummary', 'batterySummary', 'unresolvedCount', 'hasUnresolved', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'deviceSummary', 'cameraSummary', 'networkSummary', 'storageSummary', 'batterySummary', 'aiInsights', 'unresolvedCount', 'hasUnresolved', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidDiagnosticReport(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(reportId) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == request.auth.uid &&
+                       isValidDiagnosticReport(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'deviceSummary', 'cameraSummary', 'networkSummary', 'storageSummary', 'batterySummary', 'aiInsights', 'unresolvedCount', 'hasUnresolved', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(reportId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/quickFixes/{issueId} {
+      allow get: if isOwner(userId) && isValidId(issueId);
+      allow list: if isOwner(userId) && isBoundedListQuery(25);
+      allow create: if isOwner(userId) &&
+                       isValidId(issueId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'module', 'title', 'errorDetails', 'outcome', 'resultDetail', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'module', 'title', 'errorDetails', 'outcome', 'resultDetail', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidQuickFixLog(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(issueId) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == request.auth.uid &&
+                       isValidQuickFixLog(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['errorDetails', 'outcome', 'resultDetail', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(issueId) && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/preferences/{prefId} {
+      allow get: if isOwner(userId) && prefId == 'default';
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+                       prefId == 'default' &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'language', 'networkEndpoint', 'largeFileThresholdMb', 'oldFileThresholdDays', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'language', 'networkEndpoint', 'largeFileThresholdMb', 'oldFileThresholdDays', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserPreferences(incoming());
+      allow update: if isOwner(userId) &&
+                       prefId == 'default' &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == request.auth.uid &&
+                       isValidUserPreferences(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['language', 'networkEndpoint', 'largeFileThresholdMb', 'oldFileThresholdDays', 'updatedAt']);
+      allow delete: if isOwner(userId) && prefId == 'default' && existing().userId == request.auth.uid;
+    }
+
+    match /users/{userId}/meta/{docId} {
+      allow get: if isOwner(userId) && docId == 'summary';
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+                       docId == 'summary' &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'totalReports', 'lastUnresolvedCount', 'lastScanTitle', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'totalReports', 'lastUnresolvedCount', 'lastScanTitle', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserSummary(incoming());
+      allow update: if isOwner(userId) &&
+                       docId == 'summary' &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == request.auth.uid &&
+                       isValidUserSummary(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['totalReports', 'lastUnresolvedCount', 'lastScanTitle', 'updatedAt']);
+      allow delete: if isOwner(userId) && docId == 'summary' && existing().userId == request.auth.uid;
+    }
+  }
+}
