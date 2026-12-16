@@ -4,4 +4,5 @@
     <string name="sign_in_google">Google দিয়ে সাইন ইন করুন</string>
     <string name="sign_in_subtitle">আপনার ডায়াগনস্টিক রিপোর্ট ও সেটিংস ক্লাউডে সংরক্ষণ করতে সাইন ইন করুন</string>
     <string name="hero_doctor_desc">Tanvir\'s Mobile Care AI diagnostic console</string>
+    <string name="default_web_client_id" translatable="false"></string>
 </resources>
